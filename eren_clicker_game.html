@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Eren Clicker — Claim Mikasa</title>
+  <style>
+    :root{--bg:#0b1020;--panel:#0f1724;--accent:#e34b4b;--glass:rgba(255,255,255,0.04)}
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+    body{background:linear-gradient(180deg,#071024 0%,#0b1020 60%);display:flex;align-items:center;justify-content:center;color:#e6eef8}
+    .game{width:960px;max-width:96vw;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:14px;padding:18px;box-shadow:0 10px 30px rgba(2,6,23,0.7)}
+    header{display:flex;align-items:center;justify-content:space-between}
+    .title{font-weight:700;letter-spacing:0.6px}
+    .panel{margin-top:12px;background:var(--panel);padding:14px;border-radius:12px;display:flex;gap:14px}
+    #stage{flex:1;background:linear-gradient(180deg,#081022,#08203a);border-radius:10px;padding:12px;position:relative;overflow:hidden}
+    #ui{width:290px;min-width:220px}
+    .card{background:var(--glass);border-radius:10px;padding:10px;margin-bottom:10px}
+    .hpbar{height:16px;background:#0b1320;border-radius:8px;overflow:hidden}
+    .hp{height:100%;background:linear-gradient(90deg,#ff6b6b,#ffb86b);width:100%;transition:width .25s}
+    button.primary{width:100%;padding:10px;border-radius:8px;border:0;background:linear-gradient(90deg,var(--accent),#ff7b7b);color:#081223;font-weight:700;cursor:pointer}
+    .center{display:flex;align-items:center;justify-content:center}
+    #log{height:120px;overflow:auto;font-size:13px;background:rgba(255,255,255,0.02);padding:8px;border-radius:8px}
+    footer{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px;font-size:13px;color:#b6c3d9}
+    /* simple sprites */
+    .eren{position:absolute;left:40px;bottom:60px;transform:translateZ(0)}
+    .titan{position:absolute;right:60px;bottom:40px;transform:translateZ(0);cursor:pointer}
+    .particle{position:absolute;border-radius:50%;pointer-events:none}
+    .spark{position:absolute;width:8px;height:8px;border-radius:50%;opacity:.95}
+    .mike{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);text-align:center}
+    @media(max-width:560px){#ui{display:none}} 
+  </style>
+</head>
+<body>
+  <div class="game">
+    <header>
+      <div class="title">Eren Clicker — win Mikasa (cute mode)</div>
+      <div style="opacity:.7">Made for your lover — play, screenshot, flex</div>
+    </header>
+
+    <div class="panel">
+      <div id="stage">
+        <canvas id="canvas" width="800" height="420"></canvas>
+        <div class="eren" id="eren" aria-hidden>
+          <!-- Eren simple avatar -->
+        </div>
+        <div class="titan" id="titan" title="Click to attack"></div>
+        <div class="mike" id="mikasa" style="display:none">
+          <div style="font-size:48px">❤️</div>
+          <div style="margin-top:10px;font-weight:700">Mikasa: You did it.</div>
+        </div>
+      </div>
+
+      <div id="ui">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div>Titan HP</div>
+            <div id="hptext">100%</div>
+          </div>
+          <div class="hpbar"><div id="hp" class="hp" style="width:100%"></div></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div>Clicks</div>
+            <div id="clickcount">0</div>
+          </div>
+          <button id="attackBtn" class="primary">Slash (or click Titan)</button>
+        </div>
+
+        <div class="card">
+          <div style="font-weight:700;margin-bottom:8px">Battle log</div>
+          <div id="log"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <footer>
+      <div>Tip: Hold to rapid-fire clicks. Press Space to auto-slice (cheat mode).</div>
+    </footer>
+  </div>
+
+  <script>
+    // Simple clicker game logic. Single-file, no assets.
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let titanHP = 100; // percent
+    let clicks = 0;
+    const logEl = document.getElementById('log');
+    const hpEl = document.getElementById('hp');
+    const hpText = document.getElementById('hptext');
+    const clickCount = document.getElementById('clickcount');
+    const mikasa = document.getElementById('mikasa');
+    const titanBox = {x:540,y:120,w:180,h:260};
+
+    // draw background and simple characters
+    function drawScene(){
+      // sky
+      const g = ctx.createLinearGradient(0,0,0,canvas.height);
+      g.addColorStop(0,'#051228'); g.addColorStop(1,'#071a31');
+      ctx.fillStyle = g; ctx.fillRect(0,0,canvas.width,canvas.height);
+      // ground
+      ctx.fillStyle = '#081422'; ctx.fillRect(0,canvas.height-70,canvas.width,70);
+
+      // Eren (left)
+      drawEren(90,canvas.height-130);
+      // Titan (right)
+      drawTitan(titanBox.x, titanBox.y, titanHP);
+      // floating wind lines
+      drawWind();
+    }
+
+    function drawEren(x,y){
+      // body
+      ctx.save(); ctx.translate(x,y);
+      ctx.fillStyle = '#a67c52'; ctx.fillRect(-18,0,36,64); // coat
+      ctx.fillStyle = '#111'; ctx.fillRect(-12,20,24,40); // pants
+      ctx.fillStyle = '#f0c8a0'; ctx.beginPath(); ctx.arc(0,-8,18,0,Math.PI*2); ctx.fill(); // face
+      ctx.fillStyle = '#222'; ctx.fillRect(-20,68,40,6); // boots
+      ctx.restore();
+    }
+
+    function drawTitan(x,y,hp){
+      ctx.save(); ctx.translate(x,y);
+      // body color depends on HP
+      const r = Math.floor(200 - (hp/100)*80);
+      const g = Math.floor(120 - (hp/100)*30);
+      ctx.fillStyle = `rgb(${r},${g},${80})`;
+      // head
+      ctx.beginPath(); ctx.ellipse(90,40,60,70,0,0,Math.PI*2); ctx.fill();
+      // eyes
+      ctx.fillStyle = '#111'; ctx.fillRect(65,30,12,8); ctx.fillRect(103,30,12,8);
+      // mouth
+      ctx.fillStyle = '#2b2b2b'; ctx.fillRect(70,90,40,10);
+      // body
+      ctx.fillStyle = `rgba(${r},${g},80,0.95)`; ctx.fillRect(30,120,120,160);
+      // cracks when low hp
+      if(hp<50){ ctx.strokeStyle='rgba(255,255,255,0.06)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(60,150); ctx.lineTo(80,180); ctx.lineTo(110,160); ctx.stroke(); }
+      ctx.restore();
+    }
+
+    function drawWind(){
+      for(let i=0;i<6;i++){
+        ctx.globalAlpha = 0.06 + i*0.02;
+        ctx.beginPath(); ctx.ellipse(120+i*140,60+i*6,140-i*8,18+i*2,0,0,Math.PI*2); ctx.fillStyle='#ffffff'; ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    }
+
+    // simple particle burst on hit
+    function spawnParticles(x,y){
+      for(let i=0;i<12;i++){
+        const p = document.createElement('div'); p.className='particle spark';
+        document.body.appendChild(p);
+        p.style.left = (canvas.offsetLeft + x + (Math.random()-0.5)*60) + 'px';
+        p.style.top = (canvas.offsetTop + y + (Math.random()-0.5)*40) + 'px';
+        p.style.width = p.style.height = (6+Math.random()*10)+'px';
+        p.style.background = `rgba(255,${100+Math.random()*120},${40+Math.random()*80},.95)`;
+        const dx = (Math.random()-0.5)*200; const dy = -80 - Math.random()*120;
+        p.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${dx}px,${dy}px)`,opacity:0}],{duration:700+Math.random()*300,easing:'cubic-bezier(.2,.8,.2,1)'}).onfinish = ()=>p.remove();
+      }
+    }
+
+    function log(text){
+      const line = document.createElement('div'); line.textContent = text; logEl.prepend(line);
+      while(logEl.childElementCount>40) logEl.removeChild(logEl.lastChild);
+    }
+
+    function hit(dmg){
+      if(titanHP<=0) return;
+      titanHP = Math.max(0, titanHP - dmg);
+      hpEl.style.width = titanHP+'%';
+      hpText.textContent = titanHP+'%';
+      spawnParticles(620,220);
+      if(Math.random()<0.25) log('A fierce strike! -'+dmg+'%'); else log('Slash! -'+dmg+'%');
+      if(titanHP===0) onTitanDead();
+    }
+
+    function onTitanDead(){
+      log('Titan falls. You did it.');
+      // show Mikasa animated
+      mikasa.style.display='block';
+      mikasa.animate([{transform:'translate(-50%,-80%)',opacity:0},{transform:'translate(-50%,-50%)',opacity:1}],{duration:800,easing:'cubic-bezier(.2,.8,.2,1)'});
+      // confetti
+      for(let i=0;i<30;i++) spawnParticles(400,180);
+    }
+
+    // click handling
+    canvas.addEventListener('click', (e)=>{
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left; const cy = e.clientY - rect.top;
+      // if click near titan box, bigger damage
+      const inTitan = (cx>titanBox.x && cx < titanBox.x + titanBox.w && cy>titanBox.y && cy < titanBox.y + titanBox.h);
+      const dmg = inTitan ? (5 + Math.floor(Math.random()*7)) : (2 + Math.floor(Math.random()*4));
+      hit(dmg);
+      clicks++; clickCount.textContent = clicks;
+    });
+
+    document.getElementById('attackBtn').addEventListener('mousedown', ()=>rapid = setInterval(()=>{hit(3); clicks++; clickCount.textContent=clicks},120));
+    document.getElementById('attackBtn').addEventListener('mouseup', ()=>{clearInterval(rapid)});
+    let rapid;
+
+    // keyboard cheat
+    window.addEventListener('keydown', (e)=>{ if(e.code==='Space'){ if(titanHP>0) hit(10); clicks++; clickCount.textContent = clicks; } });
+
+    // game loop
+    function loop(){ drawScene(); requestAnimationFrame(loop); }
+    loop();
+
+    // friendly tiny tutorial log
+    log('Welcome. Click the titan to deal damage. Kill it to reveal Mikasa.');
+    log('Pro tip: aim for the face for bigger damage.');
+
+    // responsive canvas scaling
+    function scaleCanvas(){
+      const ratio = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth || canvas.width;
+      const h = canvas.clientHeight || canvas.height;
+      canvas.width = Math.floor(w * ratio);
+      canvas.height = Math.floor(h * ratio);
+      ctx.setTransform(ratio,0,0,ratio,0,0);
+    }
+    // set initial size
+    canvas.style.width = '100%'; canvas.style.height = '100%';
+    scaleCanvas(); window.addEventListener('resize', scaleCanvas);
+
+  </script>
+</body>
+</html>
